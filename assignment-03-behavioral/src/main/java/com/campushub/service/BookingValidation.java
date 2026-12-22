@@ -27,6 +27,9 @@ public class BookingValidation {
         // A handler rejects or passes the same context on. Don't call later handlers after rejection.
         // Criteria: preserve A2 rules and return only the first structured failure. A disabled participant
         // requesting a full event fails on eligibility. Explain why the facade still owns the transaction.
-        throw CampusException.incomplete("A3-CR-01");
+        for  (ReservationCheck ruleHandler : checks) {
+            ruleHandler.check(context);
+        }
+        // throw CampusException.incomplete("A3-CR-01");
     }
 }

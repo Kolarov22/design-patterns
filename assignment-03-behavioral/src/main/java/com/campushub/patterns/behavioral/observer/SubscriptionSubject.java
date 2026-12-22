@@ -4,10 +4,12 @@ import com.campushub.domain.Channel;
 import com.campushub.domain.Event;
 import com.campushub.domain.Participant;
 import com.campushub.domain.Subscription;
-import com.campushub.exception.CampusException;
 import com.campushub.repository.SubscriptionRepository;
 import com.campushub.service.NotificationService;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Optional;
 
 @Component
 public class SubscriptionSubject implements EventSubject {
@@ -30,14 +32,30 @@ public class SubscriptionSubject implements EventSubject {
         // Earlier design notes used "dropsCallbackAfterUnsubscribe".
         // Earlier design notes used "subscription delivery snapshot".
         // TODO [A3-OB-01] Register an observer for this event, participant, and channel once.
+        var observer = subscriptions.findByEventIdAndParticipantIdAndChannel(event.getId(), participant.getId(), channel);
+
+        if (observer.isPresent()) {
+            return observer.get();
+        }
+
+        return subscriptions.save(new Subscription(event, participant, channel));
+
         // Registrations must survive the current HTTP request. Repeating the registration is harmless.
-        throw CampusException.incomplete("A3-OB-01");
+        // throw CampusException.incomplete("A3-OB-01");
     }
 
     @Override
     public void unsubscribe(Event event, Participant participant, Channel channel) {
         // TODO [A3-OB-01] Remove that registration. Other channels and events remain subscribed.
-        throw CampusException.incomplete("A3-OB-01");
+        Optional<Subscription> subscription = subscriptions.findByEventIdAndParticipantIdAndChannel(event.getId(), participant.getId(), channel);
+
+        if (subscription.isEmpty()) {
+            return;
+        }
+
+        subscriptions.delete(subscription.get());
+
+        // throw CampusException.incomplete("A3-OB-01");
     }
 
     @Override
@@ -45,12 +63,33 @@ public class SubscriptionSubject implements EventSubject {
         // TODO [A3-OB-01] Fan out the change through explicit EventObserver callbacks.
         // Use the A2 notification service to reach the adapters. Criteria: send once per registered
         // channel, never for a different event or a removed subscriber. Who owns the subscriber list?
-        throw CampusException.incomplete("A3-OB-01");
+        var subscribedEvents = subscriptions.findByEventIdOrderByIdAsc(change.eventId());
+        List<EventObserver> observers = subscribedEvents.stream()
+                .map(this::toObserver)
+                .toList();
+
+        observers.forEach(observer -> {
+            observer.onChange(change);
+        });
+
+        return observers.size();
+        // throw CampusException.incomplete("A3-OB-01");
     }
 
     @Override
     public int observerCount(long eventId) {
         // TODO [A3-OB-01] Inspect live registrations for the Explorer without delivery.
-        throw CampusException.incomplete("A3-OB-01");
+        return subscriptions.findByEventIdOrderByIdAsc(eventId).size();
+        // throw CampusException.incomplete("A3-OB-01");
+    }
+
+    private EventObserver toObserver(Subscription subscription) {
+        return change -> delivery.send(
+                subscription.getId(),
+                subscription.getParticipant(),
+                subscription.getChannel(),
+                change.subject(),
+                change.detail()
+        );
     }
 }
