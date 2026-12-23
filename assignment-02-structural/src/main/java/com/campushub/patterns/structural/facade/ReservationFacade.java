@@ -1,5 +1,9 @@
 package com.campushub.patterns.structural.facade;
 
+import com.campushub.domain.AddOn;
+import com.campushub.domain.Booking;
+import com.campushub.domain.Channel;
+import com.campushub.domain.Notification;
 import com.campushub.dto.BookingContracts.BookingRequest;
 import com.campushub.dto.BookingContracts.BookingView;
 import com.campushub.dto.BookingContracts.PriceBreakdown;
@@ -53,17 +57,50 @@ public class ReservationFacade {
         // Earlier design notes used "one doorway into checkout".
         // Earlier design notes used "ReservationHandoffNotes.java".
         // TODO [A2-FA-01] Coordinate validation, pricing, confirmation and durable booking.
+        ReservationContext context = load(request, true);
+        validation.validate(context);
+
+        var event = context.event();
+        var participant = context.participant();
+        var addons = context.addons();
+
+        PriceBreakdown pricingOffer = pricing.quote(event, participant, addons);
+        Notification notification = notifications.send(
+                event,
+                participant,
+                request.channel(),
+                "Reservation",
+                "Reservation performed for event " + event.getTitle() + " for participant " + participant.getName()
+        );
+
+        Booking booking = ledger.record(new Booking(
+                event,
+                participant,
+                addons,
+                pricingOffer.total(),
+                request.channel(),
+                clock.instant(),
+                notification.getReference()
+        ));
+
+        return BookingView.of(booking);
+
         // Use the existing services rather than reimplementing them here. Keep the event lock
         // across the check and write. Rejected requests must not leave a booking or a delivery.
         // Criteria: one reservation, a stored total and one channel receipt. Explain why the order matters.
-        throw CampusException.incomplete("A2-FA-01");
+        // throw CampusException.incomplete("A2-FA-01");
     }
 
     @Transactional(readOnly = true)
     public PriceBreakdown preview() {
         // TODO [A2-FA-01] Wire a read-only trace to your facade. Preview a certificate at event 2 for participant 3.
         // This is a quote, not a live reservation; it must not write or send a confirmation.
-        throw CampusException.incomplete("A2-FA-01");
+        BookingRequest request = new BookingRequest(2L, 3L, Set.of(AddOn.CERTIFICATE), Channel.SMS);
+        var context = load(request, false);
+
+        var basePrice = context.event().getBasePrice();
+        return pricing.quote(context.event(), context.participant(), context.addons());
+        // throw CampusException.incomplete("A2-FA-01");
     }
 
     private ReservationContext load(BookingRequest request, boolean lock) {

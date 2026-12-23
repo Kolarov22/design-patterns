@@ -2,6 +2,9 @@ package com.campushub.patterns.structural.decorator;
 
 import com.campushub.domain.AddOn;
 import com.campushub.exception.CampusException;
+import com.campushub.patterns.structural.decorator.decorators.CateringAddOn;
+import com.campushub.patterns.structural.decorator.decorators.CertificateAddOn;
+import com.campushub.patterns.structural.decorator.decorators.MaterialsAddOn;
 import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.Set;
@@ -9,6 +12,7 @@ import java.util.Set;
 @Component
 public class OptionalServices {
     public BookingPrice price(BigDecimal base, Set<AddOn> selected) {
+        BookingPrice service = new BaseBookingPrice(base);
         // Optional naming idea (not a requirement): "WorkshopPerkLayer".
         // Optional naming idea (not a requirement): "AttendanceCertificateWrapper".
         // Optional naming idea (not a requirement): "wrapSelectedPerk".
@@ -16,10 +20,20 @@ public class OptionalServices {
         // Earlier design notes used "preservesEachSelectedPriceLine".
         // Optional naming idea (not a requirement): "SeatPerkComposition.java".
         // TODO [A2-DE-01] Wrap the base booking price for each optional service.
+
+        for (AddOn addOn : selected) {
+            service = switch (addOn) {
+                case CERTIFICATE -> new CertificateAddOn(service);
+                case CATERING -> new CateringAddOn(service);
+                case MATERIALS -> new MaterialsAddOn(service);
+            };
+        }
+
+        return service;
         // Both components and decorators expose BookingPrice. A wrapper extends the wrapped total
         // and description lines; it doesn't need to know about other add-ons or combinations.
         // Criteria: empty selection keeps the base; any combination adds each service exactly once.
         // Reflection: what cost would a subclass per combination introduce?
-        throw CampusException.incomplete("A2-DE-01");
+        //throw CampusException.incomplete("A2-DE-01");
     }
 }

@@ -22,8 +22,17 @@ public class EmailAdapter implements NotificationPort {
         // Optional naming idea (not a requirement): "translatesInboxConfirmationRequest".
         // Earlier design notes used "channel translation seam".
         // TODO [A2-AD-01] Translate CampusHub's notice into the email provider's API.
+        var providerResponse = provider.submit(
+                new SimulatedEmailProvider.EmailDraft(
+                        notice.email(),
+                        notice.subject(),
+                        notice.body()
+                )
+        );
+
+        return new DeliveryReceipt(channel(), providerResponse.messageId());
         // Preserve the subject, body and inbox and return the provider reference through the port.
         // The vendor types must not escape this adapter. What would change if we replaced the provider?
-        throw CampusException.incomplete("A2-AD-01");
+        // throw CampusException.incomplete("A2-AD-01");
     }
 }

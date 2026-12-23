@@ -17,6 +17,12 @@ public class SmsAdapter implements NotificationPort {
     public DeliveryReceipt deliver(Notice notice) {
         // TODO [A2-AD-01] Send to the phone number and include the subject in the SMS text.
         // Use the documented text and reference formats; don't change the provider.
-        throw CampusException.incomplete("A2-AD-01");
+        var providerResponse = provider.push(
+                        notice.phone(),
+                        notice.subject() + ": " + notice.body()
+                );
+
+        return new DeliveryReceipt(channel(), "sms-".concat(String.valueOf(providerResponse)));
+        // throw CampusException.incomplete("A2-AD-01");
     }
 }
